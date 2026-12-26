@@ -80,6 +80,22 @@ If the test fails, check:
 2. That all required Python packages are installed
 3. That the TLR scripts are accessible from the test script
 
+## Further Tests: test_indices.py
+
+`test_indices.py` checks the neighbours and the indices for every state, on Lorenz data and on four years of
+500 hPa height from ERA5 (`fixtures/era5_z500.txt`), with and without a Theiler window and distance weights:
+
+- against results saved from the library before any change (`fixtures/indices_checks.json`);
+- against the definitions, written out one state at a time without using the library;
+- with the distances computed in separate parts (`n_jobs`), which must not change the neighbours.
+
+It takes a few seconds: `pytest tests/test_indices.py -v`. One test is marked as an expected failure. It
+records a known limit: the library stops with an error when states are exactly equally far at the threshold.
+
+## On GitHub
+
+`.github/workflows/regression.yml` runs all tests on every push to `main` and on every pull request.
+
 ## Test Cleanup
 
 The test automatically cleans up temporary files after completion.
