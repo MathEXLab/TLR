@@ -33,6 +33,10 @@ SAVED = os.path.join(HERE, "fixtures", "indices_checks.json")
 LORENZ = np.loadtxt(os.path.join(HERE, "..", "data", "datasets", "lorenz_small.txt"))[::10, 1:]   # 1,000 states, 3 variables
 WEATHER = np.loadtxt(os.path.join(HERE, "fixtures", "era5_z500.txt"))                             # 1,461 days, 45 points
 
+# How far an exceedance may move by rounding. It is a difference of two logarithms, about 0.1 as a rule but as
+# small as 2e-6 here, so the limit is absolute. Changing the way the distances are computed moves it by 2e-11.
+ROUNDING = 1e-9
+
 # name: (states, quantile, Theiler window, power l of the distance, lags)
 CASES = {
     "lorenz": (LORENZ, 0.99, 0, 0, [1, 2, 3, 4]),
@@ -140,7 +144,7 @@ def test_distances_in_parts(tmp_path):
     whole = li.compute_exceeds(WEATHER, str(tmp_path), "whole", theiler_len=7)
     parts = li.compute_exceeds(WEATHER, str(tmp_path), "parts", theiler_len=7, n_jobs=3)
     np.testing.assert_array_equal(parts[2], whole[2])
-    np.testing.assert_allclose(parts[1], whole[1], rtol=1e-6)
+    np.testing.assert_allclose(parts[1], whole[1], rtol=0, atol=ROUNDING)
 
 
 @pytest.mark.parametrize("block", [1, 7, 5000])
@@ -148,7 +152,7 @@ def test_block_size_does_not_matter(block):
     exceeds, neighbours = lb.compute_exceeds(WEATHER, theiler_len=7)
     other = lb.compute_exceeds(WEATHER, theiler_len=7, block=block)
     np.testing.assert_array_equal(other[1], neighbours)
-    np.testing.assert_allclose(other[0], exceeds, rtol=1e-6)
+    np.testing.assert_allclose(other[0], exceeds, rtol=0, atol=ROUNDING)
     np.testing.assert_array_equal(lb.compute_alphat(neighbours, [1, 4], block=block), lb.compute_alphat(neighbours, [1, 4]))
 
 
