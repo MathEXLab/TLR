@@ -89,8 +89,11 @@ If the test fails, check:
 - against the definitions, written out one state at a time without using the library;
 - with the distances computed in separate parts (`n_jobs`), which must not change the neighbours.
 
+The same checks run on `scripts/local_indices_blocks.py`, which must give the same numbers as `scripts/local_indices.py`.
+
 It takes a few seconds: `pytest tests/test_indices.py -v`. One test is marked as an expected failure. It
-records a known limit: the library stops with an error when states are exactly equally far at the threshold.
+records a known limit: `local_indices.py` stops with an error when states are exactly equally far at the
+threshold.
 
 ## On GitHub
 

@@ -1,4 +1,4 @@
-"""Further regression tests for scripts/local_indices.py.
+"""Further regression tests for scripts/local_indices.py and scripts/local_indices_blocks.py.
 
 test_regression.py checks one setting through a few sampled values. Here several settings are checked in two
 ways:
@@ -27,6 +27,7 @@ import xarray as xr
 HERE = os.path.dirname(os.path.realpath(__file__))
 sys.path.append(os.path.join(HERE, "..", "scripts"))
 import local_indices as li
+import local_indices_blocks as lb
 
 SAVED = os.path.join(HERE, "fixtures", "indices_checks.json")
 LORENZ = np.loadtxt(os.path.join(HERE, "..", "data", "datasets", "lorenz_small.txt"))[::10, 1:]   # 1,000 states, 3 variables
@@ -57,6 +58,17 @@ def library(X, ql, theiler_len, l, lags, folder):
             "theta": li.compute_theta(neighbours, folder, "case", **options)}
 
 
+def in_blocks(X, ql, theiler_len, l, lags, folder):
+    """The same from local_indices_blocks.py. It has no distance weights, so the index is left out where l is not 0."""
+    options = {"ql": ql, "theiler_len": theiler_len}
+    exceeds, neighbours = lb.compute_exceeds(X, **options)
+    result = {"neighbours": neighbours, "d1": li.compute_d1(exceeds, folder, "case", **options),
+              "theta": li.compute_theta(neighbours, folder, "case", **options)}
+    if l == 0:
+        result["alphat"] = lb.compute_alphat(neighbours, lags)[:, :len(X) - min(lags)]
+    return result
+
+
 def definition(X, ql, theiler_len, l, lags):
     """The same quantities straight from their definitions, one state at a time."""
     n = len(X)
@@ -67,7 +79,7 @@ def definition(X, ql, theiler_len, l, lags):
     for i in range(n):
         d = dist[i].copy()
         d[max(0, i - theiler_len):i + theiler_len + 1] = np.inf               # itself, and states too close in time
-        order = np.argsort(d)
+        order = np.argsort(d, kind="stable")
         near, first_out = np.sort(order[:size]), order[size]
         closeness = -np.log(d[near])
         threshold = -np.log(d[first_out])
@@ -94,31 +106,33 @@ def summary(result):
     """What is saved: a code that changes if any neighbour changes; otherwise the mean, the spread and ten values."""
     code = hashlib.sha256(result["neighbours"].astype("<i8").tobytes()).hexdigest()
     numbers = {"neighbours": code, "neighbours of each state": result["neighbours"].shape[1]}
-    for name, values in (("d1", result["d1"]), ("theta", result["theta"]), *((f"alphat, row {k}", a) for k, a in enumerate(result["alphat"]))):
+    for name, values in (("d1", result["d1"]), ("theta", result["theta"]), *((f"alphat, row {k}", a) for k, a in enumerate(result.get("alphat", [])))):
         values = values[np.isfinite(values)]
         numbers[name] = [values.mean(), values.std(), *values[::len(values) // 9][:10]]
     return numbers
 
 
+@pytest.mark.parametrize("version", [library, in_blocks])
 @pytest.mark.parametrize("name", CASES)
-def test_same_as_saved(name, tmp_path):
+def test_same_as_saved(name, version, tmp_path):
     with open(SAVED, encoding="utf-8") as f:
         saved = json.load(f)[name]
-    now = summary(library(*CASES[name], str(tmp_path)))
-    assert now.keys() == saved.keys()
-    assert now["neighbours"] == saved["neighbours"]
-    for key in list(saved)[1:]:
+    now = summary(version(*CASES[name], str(tmp_path)))
+    assert now.pop("neighbours") == saved["neighbours"]
+    for key in now:
         np.testing.assert_allclose(now[key], saved[key], rtol=1e-6, err_msg=key)
 
 
+@pytest.mark.parametrize("version", [library, in_blocks])
 @pytest.mark.parametrize("name", CASES)
-def test_same_as_definition(name, tmp_path):
-    ours, plain = library(*CASES[name], str(tmp_path)), definition(*CASES[name])
+def test_same_as_definition(name, version, tmp_path):
+    ours, plain = version(*CASES[name], str(tmp_path)), definition(*CASES[name])
     np.testing.assert_array_equal(ours["neighbours"], plain["neighbours"])
     np.testing.assert_allclose(ours["d1"], plain["d1"], rtol=1e-6)
     np.testing.assert_allclose(ours["theta"], plain["theta"], rtol=1e-6)
-    unweighted = CASES[name][3] == 0              # then the index is a count divided by a count: no rounding at all
-    np.testing.assert_allclose(ours["alphat"], plain["alphat"], rtol=0 if unweighted else 1e-6)
+    if "alphat" in ours:
+        unweighted = CASES[name][3] == 0          # then the index is a count divided by a count: no rounding at all
+        np.testing.assert_allclose(ours["alphat"], plain["alphat"], rtol=0 if unweighted else 1e-6)
 
 
 def test_distances_in_parts(tmp_path):
@@ -129,12 +143,29 @@ def test_distances_in_parts(tmp_path):
     np.testing.assert_allclose(parts[1], whole[1], rtol=1e-6)
 
 
-@pytest.mark.xfail(raises=IndexError, strict=True, reason="known limit: exact ties at the threshold stop the library")
+@pytest.mark.parametrize("block", [1, 7, 5000])
+def test_block_size_does_not_matter(block):
+    exceeds, neighbours = lb.compute_exceeds(WEATHER, theiler_len=7)
+    other = lb.compute_exceeds(WEATHER, theiler_len=7, block=block)
+    np.testing.assert_array_equal(other[1], neighbours)
+    np.testing.assert_allclose(other[0], exceeds, rtol=1e-6)
+    np.testing.assert_array_equal(lb.compute_alphat(neighbours, [1, 4], block=block), lb.compute_alphat(neighbours, [1, 4]))
+
+
+# States on a coarse lattice, so that many are exactly equally far. Measured or simulated data hardly ever do this.
+LATTICE = np.random.RandomState(1).randint(0, 6, (400, 4)).astype(float)
+
+
+@pytest.mark.xfail(raises=IndexError, strict=True, reason="known limit: exact ties at the threshold stop local_indices.py")
 def test_exact_ties(tmp_path):
-    """States on a coarse lattice, so that many are exactly equally far. Measured or simulated data hardly ever do this."""
-    X = np.random.RandomState(1).randint(0, 6, (400, 4)).astype(float)
-    neighbours = li.compute_exceeds(X, str(tmp_path), "case", ql=0.95)[2]
-    assert neighbours.shape == (400, 20)
+    assert li.compute_exceeds(LATTICE, str(tmp_path), "case", ql=0.95)[2].shape == (400, 20)
+
+
+@pytest.mark.filterwarnings("ignore:divide by zero")
+def test_exact_ties_in_blocks():
+    """Of states equally far at the threshold, the earlier ones are taken, so every state has the same number of neighbours."""
+    neighbours = lb.compute_exceeds(LATTICE, ql=0.95)[1]
+    np.testing.assert_array_equal(neighbours, definition(LATTICE, 0.95, 0, 0, [1])["neighbours"])
 
 
 if __name__ == "__main__":
