@@ -35,7 +35,9 @@ jobs:
           python-version: ${{ matrix.python }}
 
       - name: Install dependencies
-        run: python -m pip install -r tests/requirements.txt
+        run: |
+          python -m pip install -r tests/requirements.txt
+          python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
 
       - name: Run all tests
         run: python -m pytest tests -v

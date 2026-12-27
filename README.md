@@ -38,6 +38,9 @@ Functions for computing TLR ($\alpha_\eta$), along with the other two local dyna
 The same neighbours and TLR for long records, computed in blocks with little memory.
 * [local_indices_blocks.py](scripts/local_indices_blocks.py)
 
+The same on a GPU, with PyTorch.
+* [local_indices_gpu.py](scripts/local_indices_gpu.py)
+
 Functions for postprocessing and visualization.
 * [postprocessing.py](scripts/postprocessing.py)
 

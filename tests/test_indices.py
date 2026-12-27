@@ -1,4 +1,4 @@
-"""Further regression tests for scripts/local_indices.py and scripts/local_indices_blocks.py.
+"""Further regression tests for scripts/local_indices.py, local_indices_blocks.py and local_indices_gpu.py.
 
 test_regression.py checks one setting through a few sampled values. Here several settings are checked in two
 ways:
@@ -62,23 +62,33 @@ def library(X, ql, theiler_len, l, lags, folder):
             "theta": li.compute_theta(neighbours, folder, "case", **options)}
 
 
-def in_blocks(X, ql, theiler_len, l, lags, folder):
+def in_blocks(X, ql, theiler_len, l, lags, folder, module=lb):
     """The same from local_indices_blocks.py. It has no distance weights, so the index is left out where l is not 0."""
     options = {"ql": ql, "theiler_len": theiler_len}
-    exceeds, neighbours = lb.compute_exceeds(X, **options)
+    exceeds, neighbours = module.compute_exceeds(X, **options)
     result = {"neighbours": neighbours, "d1": li.compute_d1(exceeds, folder, "case", **options),
               "theta": li.compute_theta(neighbours, folder, "case", **options)}
     if l == 0:
-        result["alphat"] = lb.compute_alphat(neighbours, lags)[:, :len(X) - min(lags)]
+        result["alphat"] = module.compute_alphat(neighbours, lags)[:, :len(X) - min(lags)]
     return result
 
 
-def definition(X, ql, theiler_len, l, lags):
+def gpu():
+    """local_indices_gpu.py, which uses the CPU where there is no GPU. The test is skipped without PyTorch."""
+    return pytest.importorskip("local_indices_gpu", exc_type=ImportError)
+
+
+def on_gpu(*case):
+    """The same from local_indices_gpu.py."""
+    return in_blocks(*case, module=gpu())
+
+
+def definition(X, ql, theiler_len, l, lags, n_ref=None):
     """The same quantities straight from their definitions, one state at a time."""
-    n = len(X)
-    rank = (n - 1) * ql                           # position of the quantile among the n sorted values
-    size = n - 1 - int(np.floor(rank))            # number of neighbours
-    dist = np.array([np.sqrt(((X - x) ** 2).sum(axis=1)) for x in X])
+    n, n_ref = len(X), n_ref or len(X)            # neighbours are searched among the first n_ref states
+    rank = (n_ref - 1) * ql                       # position of the quantile among the n_ref sorted values
+    size = n_ref - 1 - int(np.floor(rank))        # number of neighbours
+    dist = np.array([np.sqrt(((X[:n_ref] - x) ** 2).sum(axis=1)) for x in X])
     neighbours, d1, theta = [], [], []
     for i in range(n):
         d = dist[i].copy()
@@ -116,7 +126,7 @@ def summary(result):
     return numbers
 
 
-@pytest.mark.parametrize("version", [library, in_blocks])
+@pytest.mark.parametrize("version", [library, in_blocks, on_gpu])
 @pytest.mark.parametrize("name", CASES)
 def test_same_as_saved(name, version, tmp_path):
     with open(SAVED, encoding="utf-8") as f:
@@ -127,7 +137,7 @@ def test_same_as_saved(name, version, tmp_path):
         np.testing.assert_allclose(now[key], saved[key], rtol=1e-6, err_msg=key)
 
 
-@pytest.mark.parametrize("version", [library, in_blocks])
+@pytest.mark.parametrize("version", [library, in_blocks, on_gpu])
 @pytest.mark.parametrize("name", CASES)
 def test_same_as_definition(name, version, tmp_path):
     ours, plain = version(*CASES[name], str(tmp_path)), definition(*CASES[name])
@@ -156,6 +166,29 @@ def test_block_size_does_not_matter(block):
     np.testing.assert_array_equal(lb.compute_alphat(neighbours, [1, 4], block=block), lb.compute_alphat(neighbours, [1, 4]))
 
 
+@pytest.mark.parametrize("block", [7, 5000])
+def test_blocks_on_gpu(block):
+    """Whatever the size of the blocks, and with each exceedance next to its own neighbour."""
+    exceeds, neighbours = lb.compute_exceeds(WEATHER, theiler_len=7)
+    other = gpu().compute_exceeds(WEATHER, theiler_len=7, block=block)
+    np.testing.assert_array_equal(other[1], neighbours)
+    np.testing.assert_allclose(other[0], exceeds, rtol=0, atol=ROUNDING)
+
+
+def test_fixed_reference(tmp_path):
+    """Neighbours from the first 1,000 days only. The later days then change nothing for the earlier ones, so the
+    first 1,000 days have the results that the library gives for them alone."""
+    lags = [1, 2, 3, 4]
+    neighbours = gpu().compute_exceeds(WEATHER, theiler_len=7, n_ref=1000, block=300)[1]
+    alphat = gpu().compute_alphat(neighbours, lags)
+    plain, alone = definition(WEATHER, 0.99, 7, 0, lags, n_ref=1000), library(WEATHER[:1000], 0.99, 7, 0, lags, str(tmp_path))
+    np.testing.assert_array_equal(neighbours, plain["neighbours"])
+    np.testing.assert_array_equal(alphat[:, :-1], plain["alphat"])
+    np.testing.assert_array_equal(neighbours[:1000], alone["neighbours"])
+    for k, lag in enumerate(lags):
+        np.testing.assert_array_equal(alphat[k, :1000 - lag], alone["alphat"][k, :1000 - lag])
+
+
 # States on a coarse lattice, so that many are exactly equally far. Measured or simulated data hardly ever do this.
 LATTICE = np.random.RandomState(1).randint(0, 6, (400, 4)).astype(float)
 
@@ -166,9 +199,10 @@ def test_exact_ties(tmp_path):
 
 
 @pytest.mark.filterwarnings("ignore:divide by zero")
-def test_exact_ties_in_blocks():
+@pytest.mark.parametrize("module", [lambda: lb, gpu], ids=["blocks", "gpu"])
+def test_exact_ties_in_blocks(module):
     """Of states equally far at the threshold, the earlier ones are taken, so every state has the same number of neighbours."""
-    neighbours = lb.compute_exceeds(LATTICE, ql=0.95)[1]
+    neighbours = module().compute_exceeds(LATTICE, ql=0.95)[1]
     np.testing.assert_array_equal(neighbours, definition(LATTICE, 0.95, 0, 0, [1])["neighbours"])
 
 
