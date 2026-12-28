@@ -7,7 +7,6 @@ on:
   push:
     branches:
       - main
-      - gianmarco/mac-tests
   workflow_dispatch:
 
 permissions:
