@@ -12,6 +12,8 @@
 
 *A data-driven Python library that estimates how predictable each state of a dynamical system is, from the share of its closest analogues that stay close as time goes on.*
 
+---
+
 Python code and Jupyter notebooks support the PNAS manuscript "Time-lagged recurrence: A data-driven method to estimate the predictability of dynamical systems," which introduces the Time-Lagged Recurrence (TLR) as a novel predictability index.
 
 The paper is available (free access) here: https://www.pnas.org/doi/10.1073/pnas.2420252122
