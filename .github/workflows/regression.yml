@@ -1,28 +1,31 @@
 name: Regression Tests
 
-# Runs on every push to main and on every pull request. There is no daily schedule here on purpose: GitHub
-# switches a scheduled workflow off after 60 days without activity in the repository, and it then no longer
-# runs on pushes either.
+# Runs on Linux, on every push to main and on every pull request. regression-mac.yml runs the same tests on a
+# Mac. There is no daily schedule here on purpose: GitHub switches a scheduled workflow off after 60 days
+# without activity in the repository, and it then no longer runs on pushes either.
 on:
   push:
     branches:
       - main
-      - gianmarco/regression-tests
   pull_request:
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      os:
+        type: string
+        required: true
 
 permissions:
   contents: read
 
 jobs:
   tests:
-    name: Python ${{ matrix.python }}, ${{ matrix.os }}
-    runs-on: ${{ matrix.os }}
+    name: Python ${{ matrix.python }}, ${{ inputs.os || 'ubuntu-latest' }}
+    runs-on: ${{ inputs.os || 'ubuntu-latest' }}
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
         python: ["3.10", "3.14"]
 
     steps:

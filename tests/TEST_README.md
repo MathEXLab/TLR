@@ -99,7 +99,10 @@ threshold.
 
 ## On GitHub
 
-`.github/workflows/regression.yml` runs all tests on every push to `main` and on every pull request.
+`.github/workflows/regression.yml` runs all tests on Linux, on every push to `main` and on every pull request.
+`regression-mac.yml` runs the same tests on a Mac, on every push to `main`. GitHub sometimes has no Mac free: it then
+cancels these jobs after about 20 minutes, although no test has failed. "Re-run failed jobs" on the page of the run
+starts them again.
 
 ## Test Cleanup
 
