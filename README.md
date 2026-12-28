@@ -6,8 +6,9 @@
 </a>
 
 # TLR: Time-Lagged Recurrence ($\alpha_\eta$)
-[![Regression Tests](https://github.com/MathEXLab/TLR/actions/workflows/regression.yml/badge.svg)](https://github.com/MathEXLab/TLR/actions/workflows/regression.yml)
-[![DOI](https://img.shields.io/badge/DOI-10.1073%2Fpnas.2420252122-blue)](https://doi.org/10.1073/pnas.2420252122)
+[![Paper](https://img.shields.io/badge/paper-PNAS%202025-blue)](https://doi.org/10.1073/pnas.2420252122)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](https://github.com/MathEXLab/TLR/blob/main/LICENSE)
+[![Tests](https://img.shields.io/github/actions/workflow/status/MathEXLab/TLR/regression.yml?branch=main&label=tests)](https://github.com/MathEXLab/TLR/actions/workflows/regression.yml)
 
 *A data-driven Python library that estimates how predictable each state of a dynamical system is, from the share of its closest analogues that stay close as time goes on.*
 
