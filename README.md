@@ -1,3 +1,10 @@
+<a href="https://www.mathexlab.com/software/#tlr">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.svg">
+    <img src="assets/logo.svg" alt="TLR, a MathEXLab package" height="72">
+  </picture>
+</a>
+
 # TLR: Time-Lagged Recurrence ($\alpha_\eta$)
 [![Daily Regression Tests](https://github.com/ChenyuDongNUS/TLR/actions/workflows/daily-regression.yml/badge.svg)](https://github.com/ChenyuDongNUS/TLR/actions/workflows/daily-regression.yml)
 [![DOI](https://img.shields.io/badge/DOI-10.1073%2Fpnas.2420252122-blue)](https://doi.org/10.1073/pnas.2420252122)
