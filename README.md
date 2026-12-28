@@ -42,6 +42,12 @@ Schematic illustration of our index. For further details, please refer to the ma
 Functions for computing TLR ($\alpha_\eta$), along with the other two local dynamical indices: local dimension $d$ and persistence $\Theta$.
 * [local_indices.py](scripts/local_indices.py)
 
+The same neighbours and TLR for long records, computed in blocks with little memory.
+* [local_indices_blocks.py](scripts/local_indices_blocks.py)
+
+The same on a GPU, with PyTorch.
+* [local_indices_gpu.py](scripts/local_indices_gpu.py)
+
 Functions for postprocessing and visualization.
 * [postprocessing.py](scripts/postprocessing.py)
 
